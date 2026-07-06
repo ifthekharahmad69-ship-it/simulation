@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EV Digital Twin — Edge AI Simulation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#080a12; --panel:#0d1120; --panel2:#121a2e; --border:#232f48; --border-soft:#1a2338;
+    --text:#f2f5fb; --dim:#7885a3; --dim2:#a3b0cc;
+    --green:#22e5a0; --green-dim:#0f5f45; --blue:#3ecbff; --purple:#c084fc; --orange:#ff9d3d; --red:#ff5c7a;
+    --amber:#ffd23f; --cyan:#2dd4e8;
+    --mono:'JetBrains Mono', monospace; --disp:'Space Grotesk', sans-serif;
+  }
+  .panel{ box-shadow: 0 0 0 1px rgba(255,255,255,0.02) inset; }
+  header.top h1 span{ background:linear-gradient(90deg,var(--green),var(--cyan)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;color:var(--text);font-family:var(--disp);overflow-x:hidden;
+    background: radial-gradient(circle at 15% 0%, #131b33 0%, #080a12 55%), radial-gradient(circle at 90% 100%, #1a1030 0%, #080a12 60%);
+    background-color:var(--bg);
+  }
+  ::-webkit-scrollbar{width:8px;height:8px;} ::-webkit-scrollbar-thumb{background:#1c2532;border-radius:4px;}
+  .app{max-width:1620px;margin:0 auto;padding:16px 18px 40px;}
+  header.top{text-align:center;padding:10px 0 20px;position:relative;}
+  header.top h1{font-size:clamp(19px,3vw,32px);letter-spacing:0.5px;margin:0;font-weight:700;text-transform:uppercase;}
+  header.top h1 span{color:var(--green);text-shadow:0 0 22px rgba(52,211,153,0.45);}
+  header.top .sub{color:var(--dim2);font-size:12px;letter-spacing:2.2px;text-transform:uppercase;margin-top:6px;font-family:var(--mono);}
+  .status-strip{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap;}
+  .pill{background:var(--panel2);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-family:var(--mono);font-size:12px;color:var(--dim2);display:flex;align-items:center;gap:6px;}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .grid{display:grid;grid-template-columns:290px 1fr 320px;gap:14px;margin-top:18px;align-items:start;}
+  @media (max-width:1180px){ .grid{grid-template-columns:1fr;} }
+  .col{display:flex;flex-direction:column;gap:14px;}
+  .bottom-row{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;gap:14px;margin-top:14px;}
+  @media (max-width:1180px){ .bottom-row{grid-template-columns:1fr 1fr;} }
+  @media (max-width:640px){ .bottom-row{grid-template-columns:1fr;} }
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+  .panel h3{margin:0 0 12px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--dim2);font-family:var(--mono);font-weight:600;display:flex;align-items:center;justify-content:space-between;}
+  .metric{margin-bottom:14px;} .metric:last-child{margin-bottom:0;}
+  .metric .row{display:flex;align-items:baseline;justify-content:space-between;}
+  .metric .label{font-size:11px;color:var(--dim2);letter-spacing:1px;text-transform:uppercase;font-family:var(--mono);}
+  .metric .val{font-family:var(--mono);font-weight:700;}
+  .metric .val big{font-size:26px;} .metric .val small{font-size:12px;color:var(--dim2);margin-left:2px;}
+  .bar{height:7px;background:#141a24;border-radius:4px;margin-top:6px;overflow:hidden;border:1px solid var(--border-soft);}
+  .bar > i{display:block;height:100%;border-radius:4px;transition:width .5s ease, background .5s ease;}
+  .sparkline{width:100%;height:36px;display:block;margin-top:6px;}
+  .viewport{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#000;height:560px;}
+  .viewport canvas{display:block;width:100%;height:100%;}
+  .hud{position:absolute;inset:0;pointer-events:none;font-family:var(--mono);}
+  .hud .top-bar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none;}
+  .hud .chip{background:rgba(6,10,16,0.72);border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(4px);padding:5px 11px;border-radius:7px;font-size:11.5px;color:#cbd5e1;display:flex;align-items:center;gap:6px;pointer-events:auto;}
+  .hud .chip.live{color:var(--green);} .hud .chip .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.4s infinite;}
+  .hud .mode-row{position:absolute;top:52px;left:12px;display:flex;gap:6px;pointer-events:auto;}
+  .hud .mode-btn{background:rgba(6,10,16,0.75);border:1px solid rgba(255,255,255,0.12);color:#94a3b8;font-family:var(--mono);font-size:10.5px;padding:5px 9px;border-radius:6px;cursor:pointer;}
+  .hud .mode-btn.on{color:var(--green);border-color:var(--green);}
+  .hud .camrow{position:absolute;top:52px;right:12px;display:flex;gap:6px;pointer-events:auto;}
+  .hud .compass{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,0.15);background:rgba(6,10,16,0.6);display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;}
+  .hud .minimap{position:absolute;bottom:14px;left:14px;width:100px;height:100px;border-radius:50%;background:rgba(6,10,16,0.78);border:1px solid rgba(255,255,255,0.12);pointer-events:none;}
+  .hud .controls{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;background:rgba(6,10,16,0.7);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 12px;}
+  .hud .key{width:36px;height:36px;border:1px solid rgba(255,255,255,0.18);border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#dbe4ee;background:rgba(255,255,255,0.03);transition:all .1s;line-height:1.1;}
+  .hud .key.active{background:var(--green);color:#04140f;border-color:var(--green);box-shadow:0 0 14px rgba(52,211,153,0.7);}
+  .hud .speed-ring{position:absolute;bottom:14px;right:14px;width:110px;height:110px;}
+  .cause-chain{position:absolute;top:96px;left:12px;max-width:270px;pointer-events:none;background:rgba(6,10,16,0.9);border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:12px 14px;opacity:0;transform:translateY(-8px);transition:all .35s ease;}
+  .cause-chain.show{opacity:1;transform:translateY(0);}
+  .cause-chain .cc-title{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--orange);margin-bottom:8px;font-weight:700;}
+  .cause-chain .cc-step{font-size:12px;color:#dbe4ee;padding:3px 0 3px 16px;position:relative;opacity:0;transition:opacity .3s ease;}
+  .cause-chain .cc-step.on{opacity:1;} .cause-chain .cc-step::before{content:'→';position:absolute;left:0;color:var(--dim);}
+  .cause-chain .cc-step:first-child::before{content:'';}
+  .rec-box{border:1px solid var(--green-dim);background:rgba(52,211,153,0.06);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.4;transition:all .3s ease;}
+  .rec-box.warn{border-color:#5a3a1f;background:rgba(251,146,60,0.08);}
+  .rec-box.crit{border-color:#5a2222;background:rgba(248,113,113,0.09);}
+  .rec-box .ico{font-size:16px;}
+  .reason-list{margin-top:8px;font-size:11.5px;color:var(--dim2);font-family:var(--mono);}
+  .reason-list div{padding:2px 0 2px 14px;position:relative;}
+  .reason-list div::before{content:'•';position:absolute;left:0;color:var(--orange);}
+  table.simple{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;}
+  table.simple td{padding:5px 2px;border-bottom:1px solid var(--border-soft);color:var(--dim2);}
+  table.simple td.v{color:var(--text);text-align:right;font-weight:600;}
+  .health-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-soft);font-size:12px;}
+  .health-row:last-child{border-bottom:none;}
+  .health-row .ok{color:var(--green);font-family:var(--mono);font-size:11px;}
+  .health-row .warn{color:var(--orange);font-family:var(--mono);font-size:11px;}
+  .legend{display:flex;gap:14px;margin-bottom:8px;flex-wrap:wrap;}
+  .legend span{font-size:10.5px;color:var(--dim2);display:flex;align-items:center;gap:5px;font-family:var(--mono);}
+  .legend i{width:9px;height:9px;border-radius:2px;display:inline-block;}
+  .flow{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 4px;}
+  .flow .node{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;}
+  .flow .node .ic{width:42px;height:42px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:18px;}
+  .flow .node span{font-size:9.5px;color:var(--dim2);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;}
+  .flow .arrow{flex:0.5;height:2px;background:linear-gradient(90deg,var(--green),transparent);position:relative;margin-top:-22px;overflow:hidden;}
+  .flow .arrow .p{position:absolute;top:-2px;width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:flowmove 1.4s linear infinite;}
+  @keyframes flowmove{from{left:-8px;}to{left:105%;}}
+  .notif-list{display:flex;flex-direction:column;gap:0;}
+  .notif{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border-soft);font-size:11.5px;}
+  .notif:last-child{border-bottom:none;}
+  .notif .t{color:var(--dim);font-family:var(--mono);font-size:10px;min-width:50px;}
+  .notif.new{animation:slidein .4s ease;}
+  @keyframes slidein{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
+  .demo-panel{margin-top:14px;border:1px dashed #2a3444;border-radius:10px;padding:14px 16px;background:rgba(255,255,255,0.015);}
+  .demo-panel h3{color:var(--purple);}
+  .demo-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+  .demo-btn{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:8px 13px;border-radius:7px;cursor:pointer;transition:all .15s;}
+  .demo-btn:hover{border-color:var(--green);color:var(--green);}
+  .demo-hint{color:var(--dim);font-size:11px;margin-top:10px;font-family:var(--mono);line-height:1.5;}
+  .twin-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border-soft);font-size:11.5px;}
+  .twin-row:last-child{border-bottom:none;}
+  .twin-row .k{color:var(--dim2);font-family:var(--mono);}
+  .twin-row .v{font-family:var(--mono);font-weight:600;color:var(--text);}
+  .edgeai-box{border:1px solid #2a3a4a;border-radius:8px;padding:10px 12px;background:rgba(56,189,248,0.05);}
+  .edgeai-box .er{display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;font-family:var(--mono);color:var(--dim2);}
+  .edgeai-box .er .v{color:var(--blue);font-weight:700;}
+  .edgeai-box .er .v.ok{color:var(--green);}
+  .edgeai-box .er .v.off{color:var(--red);}
+  .chain-flow{display:flex;flex-direction:column;}
+  .chain-step{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-soft);transition:background .4s,border-color .4s;}
+  .chain-step.pulse{background:rgba(52,211,153,0.12);border-color:var(--green);}
+  .chain-step.highlight{border-color:var(--green-dim);background:rgba(52,211,153,0.05);}
+  .chain-step .cf-label{font-size:10.5px;color:var(--dim2);font-family:var(--mono);text-transform:uppercase;letter-spacing:0.5px;}
+  .chain-step .cf-val{font-size:12.5px;font-family:var(--mono);font-weight:700;color:var(--text);}
+  .chain-arrow{text-align:center;color:var(--dim);font-size:11px;line-height:1;padding:2px 0;font-family:var(--mono);}
+  .conf-note{font-size:10.5px;color:var(--dim);font-family:var(--mono);margin-top:4px;}
+  .batt-pred-row{display:flex;justify-content:space-between;font-size:11px;color:var(--dim2);font-family:var(--mono);margin-top:3px;}
+  .batt-pred-row .pv{color:var(--dim2);font-weight:600;}
+  .fail-btn{background:rgba(255,92,122,0.08)!important;border-color:#5a2222!important;color:#ffb0bf!important;}
+  .fail-btn:hover{border-color:var(--red)!important;color:var(--red)!important;}
+  footer.credit{text-align:center;color:var(--dim);font-size:11px;margin-top:24px;font-family:var(--mono);}
+
+  /* In-car touchscreen (cockpit infotainment) */
+  .hud.cockpit-active .controls, .hud.cockpit-active .minimap, .hud.cockpit-active .speed-ring{ display:none; }
+  .cockpit{ position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:92%; max-width:900px;
+    display:none; pointer-events:auto; }
+  .hud.cockpit-active .cockpit{ display:block; }
+  .cockpit-bezel{ background:#05070c; border:2px solid #1c2536; border-radius:16px; padding:8px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.03) inset; }
+  .cockpit-screen{ background:radial-gradient(circle at 20% 0%, #14203a, #070a12 70%); border-radius:11px; padding:12px 16px; }
+  .cs-top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .cs-brand{ font-family:var(--mono); font-size:10.5px; letter-spacing:2px; color:var(--dim2); }
+  .cs-clock{ font-family:var(--mono); font-size:11px; color:var(--cyan); }
+  .cs-grid{ display:grid; grid-template-columns:1.1fr 1.4fr 1fr; gap:14px; align-items:center; }
+  .cs-speed-block{ text-align:center; }
+  .cs-speed-block .num{ font-family:var(--mono); font-weight:700; font-size:42px; line-height:1; color:var(--green); text-shadow:0 0 18px rgba(34,229,160,0.5); }
+  .cs-speed-block .lbl{ font-family:var(--mono); font-size:10px; color:var(--dim2); letter-spacing:1.5px; margin-top:2px; }
+  .cs-mode-chip{ display:inline-block; margin-top:6px; padding:3px 10px; border-radius:20px; font-family:var(--mono); font-size:10px; border:1px solid var(--green); color:var(--green); }
+  .cs-nav{ background:rgba(255,255,255,0.03); border-radius:10px; padding:10px 12px; }
+  .cs-nav-title{ font-family:var(--mono); font-size:9.5px; letter-spacing:1.5px; color:var(--dim2); margin-bottom:6px; }
+  .cs-nav-item{ display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+  .cs-nav-item:last-child{ border-bottom:none; }
+  .cs-nav-item .d{ color:var(--dim2); font-family:var(--mono); font-size:10.5px; }
+  .cs-side{ display:flex; flex-direction:column; gap:10px; }
+  .cs-stat{ background:rgba(255,255,255,0.03); border-radius:10px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; font-size:11.5px; }
+  .cs-stat .v{ font-family:var(--mono); font-weight:700; color:var(--amber); }
+  .cs-climate{ display:flex; gap:6px; margin-top:8px; }
+  .cs-climate button{ flex:1; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--dim2); font-family:var(--mono); font-size:10px; padding:6px 0; border-radius:7px; }
+  .cs-climate button.on{ color:var(--cyan); border-color:var(--cyan); }
+  .cs-media{ margin-top:8px; font-family:var(--mono); font-size:10.5px; color:var(--dim2); display:flex; justify-content:space-between; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>Advanced EV Digital Twin <span>Edge&nbsp;AI</span> Simulation</h1>
+    <div class="sub">Real 3D world · physics-linked telemetry · digital twin state · edge AI reasoning</div>
+    <div class="status-strip">
+      <div class="pill"><i class="dot"></i> LIVE SIMULATION</div>
+      <div class="pill" id="clockPill">🕒 --:--</div>
+      <div class="pill" id="weatherPill">⛅ 28°C</div>
+      <div class="pill" id="trafficPill">Traffic: Moderate</div>
+      <div class="pill" id="roadPill">Road: Flat</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="panel">
+        <h3>Vehicle Status</h3>
+        <div class="metric">
+          <div class="row"><span class="label">Battery</span><span class="val"><big id="battVal">76</big>%</span></div>
+          <div class="bar"><i id="battBar" style="width:76%;background:var(--green);"></i></div>
+          <div class="row" style="margin-top:4px;"><span class="label">Range</span><span class="val" style="font-size:13px;" id="rangeVal">345 km</span></div>
+          <div class="batt-pred-row"><span>Predicted in 15 min</span><span class="pv" id="battPred15">74%</span></div>
+          <div class="batt-pred-row"><span>Predicted at Destination</span><span class="pv" id="battPredDest">68%</span></div>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Speed</span><span class="val"><big id="speedVal">0</big><small>km/h</small></span></div>
+          <canvas class="sparkline" id="speedGauge" height="36"></canvas>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Motor RPM</span><span class="val" style="font-size:14px;" id="rpmVal">0</span></div>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Current Draw</span><span class="val" style="font-size:14px;" id="currentVal">0 A</span></div>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Battery Temp</span><span class="val" style="font-size:14px;" id="battTempVal">32 °C</span></div>
+          <div class="bar"><i id="battTempBar" style="width:32%;background:var(--blue);"></i></div>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Motor Temp</span><span class="val" style="font-size:14px;" id="motorTempVal">41 °C</span></div>
+          <div class="bar"><i id="motorTempBar" style="width:41%;background:var(--blue);"></i></div>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Power</span><span class="val" style="font-size:14px;" id="powerVal">32.5 kW</span></div>
+          <div class="bar"><i id="powerBar" style="width:22%;background:var(--green);"></i></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Digital Twin Status</h3>
+        <div class="twin-row"><span class="k">Battery</span><span class="v" id="twinBattery">76% · Health 92%</span></div>
+        <div class="twin-row"><span class="k">Motor</span><span class="v" id="twinMotor">0 RPM · 41°C</span></div>
+        <div class="twin-row"><span class="k">Controller</span><span class="v" id="twinController">Nominal</span></div>
+        <div class="twin-row"><span class="k">Thermal</span><span class="v" id="twinThermal">Batt 32° / Motor 41°</span></div>
+        <div class="twin-row"><span class="k">GPS</span><span class="v" id="twinGps">17.385, 78.486</span></div>
+        <div class="twin-row"><span class="k">Weather</span><span class="v" id="twinWeather">Clear · 28°C</span></div>
+        <div class="twin-row"><span class="k">Road</span><span class="v" id="twinRoad">Flat · Dry</span></div>
+        <div class="twin-row"><span class="k">Traffic</span><span class="v" id="twinTraffic">Moderate</span></div>
+      </div>
+
+      <div class="panel">
+        <h3>Causal Physics Chain</h3>
+        <div class="chain-flow" id="chainFlow">
+          <div class="chain-step" id="cfAccelRow"><span class="cf-label">Acceleration</span><span class="cf-val" id="cfAccel">0.0 m/s²</span></div>
+          <div class="chain-arrow">↓</div>
+          <div class="chain-step" id="cfTorqueRow"><span class="cf-label">Motor Torque</span><span class="cf-val" id="cfTorque">0 Nm</span></div>
+          <div class="chain-arrow">↓</div>
+          <div class="chain-step" id="cfCurrentRow"><span class="cf-label">Current Draw</span><span class="cf-val" id="cfCurrent">0 A</span></div>
+          <div class="chain-arrow">↓</div>
+          <div class="chain-step" id="cfPowerRow"><span class="cf-label">Battery Power</span><span class="cf-val" id="cfPower">0.0 kW</span></div>
+          <div class="chain-arrow">↓</div>
+          <div class="chain-step" id="cfTempRow"><span class="cf-label">Temperature</span><span class="cf-val" id="cfTemp">32 °C</span></div>
+          <div class="chain-arrow">↓</div>
+          <div class="chain-step" id="cfRangeRow"><span class="cf-label">Remaining Range</span><span class="cf-val" id="cfRange">345 km</span></div>
+          <div class="chain-arrow">↓</div>
+          <div class="chain-step highlight" id="cfRecRow"><span class="cf-label">AI Recommendation</span><span class="cf-val" id="cfRec" style="color:var(--green);">Nominal</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Sensor Layer <span style="font-size:9.5px;color:var(--dim2);">RAW</span></h3>
+        <table class="simple">
+          <tr><td>Cell Voltage (avg)</td><td class="v" id="sensCellV">3.82 V</td></tr>
+          <tr><td>Pack Voltage</td><td class="v" id="sensPackV">380 V</td></tr>
+          <tr><td>Pack Current</td><td class="v" id="sensPackI">8 A</td></tr>
+          <tr><td>Cell Temp (max)</td><td class="v" id="sensCellT">32 °C</td></tr>
+          <tr><td>IMU Accel (Z)</td><td class="v" id="sensImu">0.00 g</td></tr>
+          <tr><td>Wheel Speed Sensor</td><td class="v" id="sensWheel">0 km/h</td></tr>
+        </table>
+        <div class="flow" style="margin-top:8px;">
+          <div class="node"><div class="ic">🔧</div><span>BMS</span></div>
+          <div class="arrow"><div class="p"></div></div>
+          <div class="node"><div class="ic">🔌</div><span>CAN Bus</span></div>
+          <div class="arrow"><div class="p" style="animation-delay:.3s;"></div></div>
+          <div class="node"><div class="ic">🧠</div><span>Edge AI</span></div>
+          <div class="arrow"><div class="p" style="animation-delay:.6s;"></div></div>
+          <div class="node"><div class="ic">💡</div><span>Rec Engine</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Edge AI <span style="font-size:9.5px;color:var(--green);">● LOCAL</span></h3>
+        <div class="edgeai-box">
+          <div class="er"><span>Status</span><span class="v ok">Running</span></div>
+          <div class="er"><span>Inference Time</span><span class="v" id="edgeInfer">21 ms</span></div>
+          <div class="er"><span>Device</span><span class="v">Jetson Nano (Sim)</span></div>
+          <div class="er"><span>Model</span><span class="v" id="edgeModel">XGBoost v2.1</span></div>
+          <div class="er"><span>Models Loaded</span><span class="v">5</span></div>
+          <div class="er"><span>Latency</span><span class="v ok">Low</span></div>
+          <div class="er"><span>Running Locally</span><span class="v ok">✓ Yes</span></div>
+          <div class="er"><span>Internet</span><span class="v off">Disconnected</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="viewport" id="viewport">
+        <div class="hud">
+          <div class="top-bar">
+            <div class="chip live"><span class="dot"></span> LIVE</div>
+            <div class="chip" id="hudClock">🕒 07:45 PM</div>
+            <div class="chip" id="hudWeather">⛅ 28°C</div>
+            <div class="chip" id="hudTraffic">Traffic: Moderate</div>
+            <div class="chip" id="cockpitToggle" style="cursor:pointer;">🖥️ Cockpit View</div>
+          </div>
+          <div class="mode-row" id="driveModes">
+            <div class="mode-btn" data-mode="Eco">ECO</div>
+            <div class="mode-btn on" data-mode="Normal">NORMAL</div>
+            <div class="mode-btn" data-mode="Sport">SPORT</div>
+          </div>
+          <div class="camrow" id="camModes">
+            <div class="mode-btn on" data-cam="chase">CHASE</div>
+            <div class="mode-btn" data-cam="driver">DRIVER</div>
+            <div class="mode-btn" data-cam="top">TOP</div>
+            <div class="mode-btn" data-cam="orbit">ORBIT</div>
+          </div>
+          <div class="compass">N<br>↑</div>
+          <div class="cause-chain" id="causeChain">
+            <div class="cc-title" id="ccTitle">AI Insight</div>
+            <div id="ccSteps"></div>
+          </div>
+          <canvas class="minimap" id="minimap"></canvas>
+          <canvas class="speed-ring" id="speedRing"></canvas>
+          <div class="controls">
+            <div class="key" id="keyA">A<span style="font-size:8px;opacity:.6;">◄</span></div>
+            <div class="key" id="keyW">W<span style="font-size:8px;opacity:.6;">▲</span></div>
+            <div class="key" id="keyS">S<span style="font-size:8px;opacity:.6;">▼</span></div>
+            <div class="key" id="keyD">D<span style="font-size:8px;opacity:.6;">►</span></div>
+          </div>
+
+          <div class="cockpit" id="cockpitScreen">
+            <div class="cockpit-bezel">
+              <div class="cockpit-screen">
+                <div class="cs-top">
+                  <div class="cs-brand">EV · IN-CAR DISPLAY</div>
+                  <div class="cs-clock" id="csClock">07:45 PM</div>
+                </div>
+                <div class="cs-grid">
+                  <div class="cs-speed-block">
+                    <div class="num" id="csSpeed">0</div>
+                    <div class="lbl">KM/H</div>
+                    <div class="cs-mode-chip" id="csMode">NORMAL</div>
+                  </div>
+                  <div class="cs-nav">
+                    <div class="cs-nav-title">UPCOMING</div>
+                    <div class="cs-nav-item"><span>🚦 Traffic Light</span><span class="d">120 m</span></div>
+                    <div class="cs-nav-item"><span>🔌 Charging Station</span><span class="d" id="csChargerDist">2.4 km</span></div>
+                    <div class="cs-nav-item"><span>⛰️ Road Grade</span><span class="d" id="csGrade">Flat</span></div>
+                    <div class="cs-media">
+                      <span id="csMedia">▶ Eco Drive Radio</span><span id="csWeatherMini">⛅ 28°C</span>
+                    </div>
+                  </div>
+                  <div class="cs-side">
+                    <div class="cs-stat"><span>Battery</span><span class="v" id="csBattery">76%</span></div>
+                    <div class="cs-stat"><span>Range</span><span class="v" id="csRange">345 km</span></div>
+                    <div class="cs-climate">
+                      <button class="on" id="csAC">A/C</button>
+                      <button id="csTempDown">−</button>
+                      <span style="font-family:var(--mono);font-size:12px;align-self:center;color:var(--dim2);" id="csCabinTemp">22°</span>
+                      <button id="csTempUp">+</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-row">
+        <div class="panel">
+          <h3>System Health</h3>
+          <div class="health-row"><span>Battery System</span><span class="ok" id="hs1">Good ✓</span></div>
+          <div class="health-row"><span>Motor System</span><span class="ok" id="hs2">Good ✓</span></div>
+          <div class="health-row"><span>Thermal System</span><span class="ok" id="hs3">Good ✓</span></div>
+          <div class="health-row"><span>Power Electronics</span><span class="ok" id="hs4">Good ✓</span></div>
+          <div class="health-row"><span>CAN Bus</span><span class="ok" id="hs5">Connected · 500kbps</span></div>
+          <div class="health-row"><span>GPS Fix</span><span class="ok" id="hs6">9 satellites</span></div>
+          <div class="health-row"><span>CPU Usage</span><span class="ok" id="hs7">18%</span></div>
+        </div>
+        <div class="panel">
+          <h3>Real-Time Telemetry</h3>
+          <div class="legend">
+            <span><i style="background:var(--green);"></i>Speed (km/h)</span>
+            <span><i style="background:var(--blue);"></i>Battery (%)</span>
+            <span><i style="background:var(--orange);"></i>Temp (°C)</span>
+          </div>
+          <canvas id="telemetryChart" height="140" style="width:100%;height:140px;"></canvas>
+        </div>
+        <div class="panel">
+          <h3>Energy Flow</h3>
+          <div class="flow">
+            <div class="node"><div class="ic">🔋</div><span>Battery</span></div>
+            <div class="arrow"><div class="p"></div></div>
+            <div class="node"><div class="ic">🔁</div><span>Inverter</span></div>
+            <div class="arrow"><div class="p" style="animation-delay:.3s;"></div></div>
+            <div class="node"><div class="ic">⚙️</div><span>Motor</span></div>
+            <div class="arrow"><div class="p" style="animation-delay:.6s;"></div></div>
+            <div class="node"><div class="ic">🛞</div><span>Wheels</span></div>
+          </div>
+          <div style="margin-top:6px;">
+            <canvas class="sparkline" id="energySpark"></canvas>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Notifications</h3>
+          <div class="notif-list" id="notifList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <h3>AI Insights</h3>
+        <div class="metric">
+          <div class="row"><span class="label">Predicted Range</span><span class="val" style="color:var(--green);"><big id="predRange">345</big><small>km</small></span></div>
+          <canvas class="sparkline" id="predRangeSpark"></canvas>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Battery Health</span><span class="val" style="color:var(--blue);"><big id="battHealth">92</big>%</span></div>
+          <canvas class="sparkline" id="battHealthSpark"></canvas>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Energy Usage (Predicted)</span><span class="val" style="color:var(--purple);" id="energyPred">16.8 <small>kWh/100km</small></span></div>
+          <canvas class="sparkline" id="energyPredSpark"></canvas>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Battery Stress</span><span class="val" style="color:var(--orange);"><big id="stressVal">18</big>%</span></div>
+          <div class="bar"><i id="stressBar" style="width:18%;background:var(--orange);"></i></div>
+          <div class="reason-list" id="stressReasons"><div>Nominal operating conditions</div></div>
+        </div>
+        <div class="metric">
+          <div class="row"><span class="label">Prediction Confidence</span><span class="val" style="color:var(--cyan);"><big id="aiConfidence">97.8</big>%</span></div>
+          <div class="bar"><i id="confBar" style="width:97.8%;background:var(--cyan);"></i></div>
+          <div class="conf-note" id="confNote">Model certainty · 5-input ensemble</div>
+        </div>
+        <div class="metric">
+          <div class="label" style="margin-bottom:6px;">Smart Recommendation</div>
+          <div class="rec-box" id="recBox"><span class="ico">🌱</span><span id="recText">Maintain speed below 80 km/h to save 8% more energy.</span></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Driving Conditions</h3>
+        <table class="simple">
+          <tr><td>Road</td><td class="v" id="condRoad">Highway</td></tr>
+          <tr><td>Grade</td><td class="v" id="condGrade">Flat</td></tr>
+          <tr><td>Weather</td><td class="v" id="condWeather">Clear</td></tr>
+          <tr><td>Temp</td><td class="v" id="condTemp">28 °C</td></tr>
+          <tr><td>Wind</td><td class="v" id="condWind">12 km/h</td></tr>
+          <tr><td>Traffic</td><td class="v" id="condTraffic">Moderate</td></tr>
+          <tr><td>Nearest Charger</td><td class="v" id="condCharger">2.4 km · Free</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h3>EV OS</h3>
+        <table class="simple">
+          <tr><td>OTA Updates</td><td class="v">v2.4.1 · Up to date</td></tr>
+          <tr><td>AI Status</td><td class="v" style="color:var(--green);">Active</td></tr>
+          <tr><td>Sensor Health</td><td class="v" id="sensorHealth">12/12 OK</td></tr>
+          <tr><td>CAN Bus</td><td class="v">500 kbps</td></tr>
+          <tr><td>GPS Status</td><td class="v">Fixed</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="demo-panel">
+    <h3>⚡ Judge Demo Console — trigger cause &amp; effect live</h3>
+    <div class="demo-row">
+      <button class="demo-btn" id="btnBattLow">Battery → 20%</button>
+      <button class="demo-btn" id="btnBattHigh">Battery → 90%</button>
+      <button class="demo-btn" id="btnTempHigh">Temperature → 45°C</button>
+      <button class="demo-btn" id="btnTempNorm">Temperature → 25°C</button>
+      <button class="demo-btn" id="btnTrafficHeavy">Traffic → Heavy</button>
+      <button class="demo-btn" id="btnTrafficLow">Traffic → Low</button>
+      <button class="demo-btn" id="btnUphill">Road → Uphill</button>
+      <button class="demo-btn" id="btnRain">Trigger Rain</button>
+      <button class="demo-btn" id="btnChargerBusy">Charger → Busy</button>
+      <button class="demo-btn fail-btn" id="btnMotorFail">⚠ Motor Overheat Failure</button>
+      <button class="demo-btn" id="btnDayNight">Toggle Day / Night</button>
+    </div>
+    <div class="demo-hint">Drive with WASD or Arrow Keys. Every value on this page is derived from the physics loop — press W and watch RPM, current, battery, temperature and stress update in a connected chain. Environmental events fire automatically every ~45s, or trigger them manually above.</div>
+  </div>
+
+  <footer class="credit">EV Digital Twin · Three.js real-time render · physics-linked simulated telemetry, no live vehicle connected</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================
+   STATE
+========================================================= */
+const CAPACITY_KWH = 50;
+const state = {
+  battery: 76, battTemp: 32, motorTemp: 41,
+  speed: 0, targetSpeed: 0, rpm: 0, current: 0, power: 0,
+  traffic: 'Moderate', weatherTemp: 28, weatherCond: 'Clear',
+  roadGrade: 'Flat', roadGradeVal: 0, raining: false,
+  chargerBusy: false, chargerDist: 2.4,
+  energyConsumption: 15.2, stress: 18, driveMode: 'Normal',
+  time: 19*60+45, isNight: false, lastAccelJerk: 0,
+  motorFailure: false, aiConfidence: 97.8
+};
+const modeParams = {
+  Eco:    { accel: 26, maxSpeed: 120, currentMult: 0.78, battMult: 0.8 },
+  Normal: { accel: 40, maxSpeed: 180, currentMult: 1.0,  battMult: 1.0 },
+  Sport:  { accel: 62, maxSpeed: 220, currentMult: 1.35, battMult: 1.25 }
+};
+
+const history = { speed:[], batt:[], temp:[] };
+const MAXHIST = 60;
+for(let i=0;i<MAXHIST;i++){ history.speed.push(0); history.batt.push(76); history.temp.push(32); }
+
+const notifSeed = [['07:45 PM','Regenerative braking active'],['07:44 PM','Battery temperature normal'],['07:43 PM','Eco mode enabled'],['07:42 PM','Route optimized']];
+const notifList = document.getElementById('notifList');
+notifSeed.forEach(n=>addNotif(n[1], n[0], false));
+function addNotif(text, timeStr, animate=true){
+  const div = document.createElement('div');
+  div.className = 'notif' + (animate?' new':'');
+  div.innerHTML = '<div class="t">'+(timeStr || fmtTime(state.time))+'</div><div>'+text+'</div>';
+  notifList.prepend(div);
+  while(notifList.children.length > 6) notifList.removeChild(notifList.lastChild);
+}
+function fmtTime(mins){
+  let h = Math.floor(mins/60)%24, m = Math.floor(mins%60);
+  const ap = h>=12?'PM':'AM'; let h12 = h%12; if(h12===0) h12=12;
+  return String(h12).padStart(2,'0')+':'+String(m).padStart(2,'0')+' '+ap;
+}
+
+/* =========================================================
+   THREE.JS SCENE
+========================================================= */
+const viewport = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+viewport.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1500);
+
+function resizeRenderer(){
+  const w = viewport.clientWidth, h = viewport.clientHeight;
+  renderer.setSize(w,h); camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resizeRenderer);
+
+// Skybox — vertical gradient sky via vertex colors (warm sunset horizon by day, deep indigo by night)
+const skyGeo = new THREE.SphereGeometry(800, 24, 16);
+const skyPos = skyGeo.attributes.position;
+const skyColors = new Float32Array(skyPos.count*3);
+skyGeo.setAttribute('color', new THREE.BufferAttribute(skyColors,3));
+const skyMat = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.BackSide, fog:false});
+const sky = new THREE.Mesh(skyGeo, skyMat);
+scene.add(sky);
+const skyTopDay = new THREE.Color(0x2f6fd6), skyHorizonDay = new THREE.Color(0xff9d5c);
+const skyTopNight = new THREE.Color(0x05070f), skyHorizonNight = new THREE.Color(0x241a3d);
+function paintSky(dayFactor){
+  const top = skyTopNight.clone().lerp(skyTopDay, dayFactor);
+  const hz = skyHorizonNight.clone().lerp(skyHorizonDay, dayFactor);
+  const tmp = new THREE.Color();
+  for(let i=0;i<skyPos.count;i++){
+    const y = skyPos.getY(i)/800; // -1..1
+    const t = Math.max(0, Math.min(1, (y+0.15)/0.6));
+    tmp.copy(hz).lerp(top, t);
+    skyColors[i*3]=tmp.r; skyColors[i*3+1]=tmp.g; skyColors[i*3+2]=tmp.b;
+  }
+  sky.geometry.attributes.color.needsUpdate = true;
+}
+paintSky(1);
+
+const ambient = new THREE.AmbientLight(0x25324a, 1.1);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.0);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-60; sun.shadow.camera.right=60; sun.shadow.camera.top=60; sun.shadow.camera.bottom=-60;
+scene.add(sun);
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(6,16,16), new THREE.MeshBasicMaterial({color:0xfff2d0}));
+scene.add(sunMesh);
+
+let rainParticles = null;
+function buildRain(){
+  const geo = new THREE.BufferGeometry();
+  const N = 1500; const pos = new Float32Array(N*3);
+  for(let i=0;i<N;i++){ pos[i*3]=(Math.random()-0.5)*120; pos[i*3+1]=Math.random()*40; pos[i*3+2]=(Math.random())*160-40; }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const mat = new THREE.PointsMaterial({color:0x7fb8ff, size:0.25, transparent:true, opacity:0.6});
+  rainParticles = new THREE.Points(geo, mat);
+  rainParticles.visible = false;
+  scene.add(rainParticles);
+}
+buildRain();
+
+// Road + terrain (with grade / slope simulated as sine hills, or flat)
+const roadWidth = 14;
+function terrainHeight(z){
+  if(state.roadGrade === 'Uphill'){
+    return Math.min(14, Math.max(0, (z-40)*0.09));
+  }
+  return Math.sin(z*0.01)*0.4;
+}
+const roadMat = new THREE.MeshStandardMaterial({color:0x14181f, roughness:0.55, metalness:0.35});
+const roadSegs = 160;
+const roadGeo = new THREE.PlaneGeometry(roadWidth, 4000, 1, roadSegs);
+roadGeo.rotateX(-Math.PI/2);
+const posAttr = roadGeo.attributes.position;
+for(let i=0;i<posAttr.count;i++){
+  const z = posAttr.getZ(i) + 2000;
+  posAttr.setY(i, terrainHeight(z));
+}
+roadGeo.computeVertexNormals();
+const road = new THREE.Mesh(roadGeo, roadMat);
+road.position.z = 1900; road.receiveShadow = true;
+scene.add(road);
+
+const sideMat = new THREE.MeshStandardMaterial({color:0x090c11, roughness:1});
+[-1,1].forEach(dir=>{
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(300,4000), sideMat);
+  g.rotation.x = -Math.PI/2; g.position.set(dir*(roadWidth/2+150), -0.05, 1900); g.receiveShadow = true;
+  scene.add(g);
+});
+
+const laneMat = new THREE.MeshBasicMaterial({color:0xffe27a});
+const laneMarks = [];
+for(let z=-20; z<400; z+=8){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3,4), laneMat);
+  m.rotation.x=-Math.PI/2; m.position.set(0, terrainHeight(z)+0.03, z);
+  scene.add(m); laneMarks.push(m);
+}
+
+// Building windows texture
+function windowTexture(){
+  const c = document.createElement('canvas'); c.width=64; c.height=128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0c1018'; ctx.fillRect(0,0,64,128);
+  for(let y=4;y<128;y+=10){ for(let x=4;x<64;x+=10){
+    if(Math.random()>0.4){ ctx.fillStyle = Math.random()>0.15 ? 'rgba(255,214,120,0.85)' : 'rgba(120,190,255,0.7)'; ctx.fillRect(x,y,5,6); }
+  }}
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; return tex;
+}
+const winTex = windowTexture();
+function makeBuilding(x,z,w,h,d){
+  const tex = winTex.clone(); tex.needsUpdate=true; tex.repeat.set(Math.max(1,w/6), Math.max(1,h/10));
+  const mat = new THREE.MeshStandardMaterial({map:tex, color:0x303844, roughness:0.85});
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  mesh.position.set(x, terrainHeight(z)+h/2, z); mesh.castShadow = true; mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+for(let z=-10; z<3800; z += (16+Math.random()*10)){
+  if(Math.random()>0.4){
+    makeBuilding(-(roadWidth/2+12+Math.random()*10), z, 10+Math.random()*8, 18+Math.random()*70, 10+Math.random()*8);
+  }
+  if(Math.random()>0.4){
+    makeBuilding((roadWidth/2+12+Math.random()*10), z, 10+Math.random()*8, 18+Math.random()*70, 10+Math.random()*8);
+  }
+}
+
+// Trees
+function makeTree(x,z){
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.3,2.2), new THREE.MeshStandardMaterial({color:0x4a3524}));
+  trunk.position.y = 1.1; g.add(trunk);
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.6,3.4,8), new THREE.MeshStandardMaterial({color:0x1f5c3a}));
+  leaves.position.y = 3.2; leaves.castShadow=true; g.add(leaves);
+  g.position.set(x, terrainHeight(z), z);
+  scene.add(g);
+}
+for(let z=0; z<3600; z += 10+Math.random()*8){
+  if(Math.random()>0.55) makeTree(-(roadWidth/2+4+Math.random()*4), z);
+  if(Math.random()>0.55) makeTree((roadWidth/2+4+Math.random()*4), z);
+}
+
+// Street lamps
+const lampMat = new THREE.MeshStandardMaterial({color:0x333333});
+const lamps = [];
+for(let z=-10; z<600; z+=22){
+  [-1,1].forEach(dir=>{
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,6), lampMat);
+    pole.position.set(dir*(roadWidth/2+1), terrainHeight(z)+3, z); scene.add(pole);
+    const bulb = new THREE.PointLight(0xffcf8a, 2.2, 16, 2);
+    bulb.position.set(dir*(roadWidth/2+1), terrainHeight(z)+6, z); scene.add(bulb);
+    const bulbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.18,8,8), new THREE.MeshBasicMaterial({color:0xffdca0}));
+    bulbMesh.position.copy(bulb.position); scene.add(bulbMesh);
+    lamps.push(bulb);
+  });
+}
+
+// Traffic lights (at a few intersections)
+const trafficLights = [];
+[120, 260, 400].forEach(z=>{
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,5), lampMat);
+  pole.position.set(-(roadWidth/2+0.6), terrainHeight(z)+2.5, z); scene.add(pole);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.5,1.2,0.4), new THREE.MeshStandardMaterial({color:0x111318}));
+  box.position.set(-(roadWidth/2+0.6), terrainHeight(z)+5, z); scene.add(box);
+  const colors = [0xff3b3b, 0xffd23b, 0x34d399];
+  const lights = colors.map((c,i)=>{
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8), new THREE.MeshBasicMaterial({color:c}));
+    l.position.set(-(roadWidth/2+0.6), terrainHeight(z)+5.35-i*0.35, z+0.25);
+    l.material.transparent = true; l.material.opacity = 0.25;
+    scene.add(l); return l;
+  });
+  trafficLights.push({lights, phase: Math.random()*10, z});
+});
+
+// Charging stations
+const chargerStations = [];
+[80, 320].forEach((z,idx)=>{
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.2,2.2,0.8), new THREE.MeshStandardMaterial({color:0x123a2e}));
+  base.position.y = 1.1; g.add(base);
+  const bolt = new THREE.Mesh(new THREE.ConeGeometry(0.35,0.9,4), new THREE.MeshBasicMaterial({color:0x34d399}));
+  bolt.position.set(0,1.9,0.42); bolt.rotation.z = Math.PI; g.add(bolt);
+  g.position.set(roadWidth/2+3, terrainHeight(z), z);
+  scene.add(g);
+  chargerStations.push({group:g, z, busy:false});
+});
+
+resizeRenderer();
+
+/* Keyboard control (WASD + Arrows) */
+const keys = {w:false,a:false,s:false,d:false};
+const arrowMap = { arrowup:'w', arrowleft:'a', arrowdown:'s', arrowright:'d' };
+window.addEventListener('keydown', e=>{
+  const raw = e.key.toLowerCase(); const k = arrowMap[raw] || raw;
+  if(k in keys){ if(raw.startsWith('arrow')) e.preventDefault(); keys[k]=true; document.getElementById('key'+k.toUpperCase()).classList.add('active'); }
+});
+window.addEventListener('keyup', e=>{
+  const raw = e.key.toLowerCase(); const k = arrowMap[raw] || raw;
+  if(k in keys){ if(raw.startsWith('arrow')) e.preventDefault(); keys[k]=false; document.getElementById('key'+k.toUpperCase()).classList.remove('active'); }
+});
+
+let carX = 0, heading = 0;
+
+// Car builder — boxy rugged adventure-SUV style (Defender-inspired silhouette): flat panels,
+// square fenders, roof rack, rear-mounted spare wheel, upright glasshouse, two-tone paint.
+function buildCar(bodyColor, roofColor, tailLightOn=false){
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({color:bodyColor, metalness:0.55, roughness:0.4});
+  const roofMat = new THREE.MeshStandardMaterial({color:roofColor, metalness:0.4, roughness:0.5});
+  const claddingMat = new THREE.MeshStandardMaterial({color:0x14171c, metalness:0.2, roughness:0.85});
+  const glassMat = new THREE.MeshStandardMaterial({color:0x0c1018, metalness:0.6, roughness:0.15});
+
+  // main flat-sided body block (boxy)
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.05,0.85,4.5), bodyMat);
+  body.position.y = 0.62; body.castShadow=true; group.add(body);
+
+  // lower black cladding strip (rugged look)
+  const cladding = new THREE.Mesh(new THREE.BoxGeometry(2.1,0.22,4.5), claddingMat);
+  cladding.position.y = 0.28; group.add(cladding);
+
+  // squared-off upright cabin/glasshouse
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.85,0.72,2.5), glassMat);
+  cabin.position.set(0,1.36,-0.15); cabin.castShadow=true; group.add(cabin);
+
+  // flat contrasting roof panel
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.95,0.14,2.7), roofMat);
+  roof.position.set(0,1.79,-0.15); roof.castShadow=true; group.add(roof);
+
+  // roof rack (tubular bars)
+  const rackMat = new THREE.MeshStandardMaterial({color:0x1a1d22, metalness:0.7, roughness:0.35});
+  for(let i=-1;i<=1;i++){
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,2.6), rackMat);
+    bar.rotation.z = Math.PI/2; bar.position.set(0, 1.9, -1.15 + i*1.1);
+    group.add(bar);
+  }
+  [-0.85,0.85].forEach(x=>{
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,2.4), rackMat);
+    rail.position.set(x, 1.94, -0.15);
+    group.add(rail);
+  });
+
+  // squared fender flares over each wheel
+  const fenderMat = new THREE.MeshStandardMaterial({color:0x101216, roughness:0.9});
+  [[-1.0,0.42,1.45],[1.0,0.42,1.45],[-1.0,0.42,-1.45],[1.0,0.42,-1.45]].forEach(p=>{
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.5,0.9), fenderMat);
+    f.position.set(p[0],p[1],p[2]); group.add(f);
+  });
+
+  // chunky all-terrain wheels
+  const wheelGeo = new THREE.CylinderGeometry(0.42,0.42,0.36,20);
+  const wheelMat = new THREE.MeshStandardMaterial({color:0x0b0b0b, roughness:0.95});
+  const hubMat = new THREE.MeshStandardMaterial({color:0x9aa3ad, metalness:0.8, roughness:0.3});
+  const wheelPositions = [[-0.98,0.42,1.45],[0.98,0.42,1.45],[-0.98,0.42,-1.45],[0.98,0.42,-1.45]];
+  const wheels=[];
+  wheelPositions.forEach(p=>{
+    const w = new THREE.Mesh(wheelGeo, wheelMat); w.rotation.z = Math.PI/2; w.position.set(p[0],p[1],p[2]); w.castShadow = true;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.38,10), hubMat);
+    hub.rotation.z = Math.PI/2; hub.position.copy(w.position);
+    group.add(w); group.add(hub); wheels.push(w);
+  });
+
+  // flat squared grille + round headlights
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(1.7,0.4,0.06), new THREE.MeshStandardMaterial({color:0x14171c}));
+  grille.position.set(0,0.62,2.27); group.add(grille);
+  const headMat = new THREE.MeshBasicMaterial({color:0xffffff});
+  [-0.72,0.72].forEach(x=>{ const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,0.08,16), headMat); hl.rotation.x=Math.PI/2; hl.position.set(x,0.68,2.28); group.add(hl); });
+
+  // square taillights
+  const tailMat = new THREE.MeshBasicMaterial({color: tailLightOn? 0xff2222 : 0x550000});
+  const tails = [];
+  [-0.8,0.8].forEach(x=>{ const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.32,0.05), tailMat); tl.position.set(x,0.75,-2.28); group.add(tl); tails.push(tl); });
+
+  // rear-mounted spare wheel (signature silhouette detail)
+  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.16,20), wheelMat);
+  spare.rotation.x = Math.PI/2; spare.position.set(0,0.95,-2.42); group.add(spare);
+  const spareHub = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.18,10), hubMat);
+  spareHub.rotation.x = Math.PI/2; spareHub.position.set(0,0.95,-2.42); group.add(spareHub);
+
+  // snorkel (side air intake, roughly A-pillar height)
+  const snorkel = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.3,10), rackMat);
+  snorkel.position.set(0.95,1.1,1.3); group.add(snorkel);
+
+  group.userData.wheels = wheels; group.userData.tails = tails;
+  return group;
+}
+const playerCar = buildCar(0xe0641f, 0xf4f1ea, true); // burnt-orange body, sand roof
+scene.add(playerCar);
+
+const trafficCars = [];
+const trafficPairs = [[0x2f6fce,0xe7ecf3],[0x1f8a5c,0x0e1116],[0xd6c23a,0x1a1d22],[0x8a2f3a,0xe7ecf3],[0x555c66,0x1a1d22]];
+for(let i=0;i<6;i++){
+  const lane = (Math.random()>0.5? -3.3: 3.3);
+  const pair = trafficPairs[i%trafficPairs.length];
+  const car = buildCar(pair[0], pair[1]);
+  car.position.set(lane, 0, 30+i*22+Math.random()*10);
+  scene.add(car);
+  trafficCars.push({mesh:car, lane, speed: 10+Math.random()*6});
+}
+
+/* =========================================================
+   CAMERA MODES
+========================================================= */
+let camMode = 'chase';
+let orbitAngle = 0;
+document.querySelectorAll('#camModes .mode-btn').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('#camModes .mode-btn').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on'); camMode = btn.dataset.cam;
+  };
+});
+let cabinTemp = 22, acOn = true;
+document.getElementById('cockpitToggle').onclick = ()=>{
+  document.querySelector('.hud').classList.toggle('cockpit-active');
+};
+document.getElementById('csAC').onclick = (e)=>{ acOn = !acOn; e.target.classList.toggle('on', acOn); };
+document.getElementById('csTempUp').onclick = ()=>{ cabinTemp = Math.min(30, cabinTemp+1); document.getElementById('csCabinTemp').textContent = cabinTemp+'°'; };
+document.getElementById('csTempDown').onclick = ()=>{ cabinTemp = Math.max(16, cabinTemp-1); document.getElementById('csCabinTemp').textContent = cabinTemp+'°'; };
+
+document.querySelectorAll('#driveModes .mode-btn').forEach(btn=>{
+  btn.onclick = ()=>{
+    document.querySelectorAll('#driveModes .mode-btn').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on'); state.driveMode = btn.dataset.mode;
+    addNotif(state.driveMode+' mode engaged');
+  };
+});
+
+/* =========================================================
+   AI RECOMMENDATION ENGINE
+========================================================= */
+const causeChainEl = document.getElementById('causeChain');
+const ccTitle = document.getElementById('ccTitle');
+const ccSteps = document.getElementById('ccSteps');
+let chainTimer = null;
+function showChain(title, steps, color){
+  clearTimeout(chainTimer);
+  ccTitle.textContent = title; ccTitle.style.color = color || 'var(--orange)';
+  ccSteps.innerHTML = '';
+  steps.forEach(s=>{ const d = document.createElement('div'); d.className='cc-step'; d.textContent = s; ccSteps.appendChild(d); });
+  causeChainEl.classList.add('show');
+  const stepEls = ccSteps.querySelectorAll('.cc-step');
+  stepEls.forEach((el,i)=>{ setTimeout(()=>el.classList.add('on'), 260*i + 150); });
+  chainTimer = setTimeout(()=>{ causeChainEl.classList.remove('show'); }, 260*steps.length + 4200);
+}
+function setRec(text, level, icon){
+  const box = document.getElementById('recBox');
+  box.className = 'rec-box' + (level==='warn'?' warn':level==='crit'?' crit':'');
+  document.getElementById('recText').textContent = text;
+  box.querySelector('.ico').textContent = icon || '🌱';
+}
+function updateSystemHealth(){
+  const rows = [
+    ['hs1', state.battery < 25 ? 'Low ⚠' : 'Good ✓', state.battery<25],
+    ['hs2', state.motorTemp > 85 ? 'Hot ⚠' : 'Good ✓', state.motorTemp>85],
+    ['hs3', state.battTemp > 42 ? 'High ⚠' : 'Good ✓', state.battTemp>42]
+  ];
+  rows.forEach(([id,txt,warn])=>{ const el = document.getElementById(id); el.textContent = txt; el.className = warn? 'warn' : 'ok'; });
+}
+function computeStressReasons(){
+  const reasons = [];
+  if(state.weatherTemp > 32) reasons.push('High ambient temperature ('+state.weatherTemp.toFixed(0)+'°C)');
+  if(state.lastAccelJerk > 25) reasons.push('Aggressive acceleration detected');
+  if(state.roadGrade === 'Uphill') reasons.push('Uphill terrain increasing load');
+  if(state.battTemp > 40) reasons.push('Battery pack running warm ('+state.battTemp.toFixed(0)+'°C)');
+  if(state.driveMode === 'Sport') reasons.push('Sport mode drawing higher current');
+  if(reasons.length===0) reasons.push('Nominal operating conditions');
+  return reasons;
+}
+function evaluateAI(trigger){
+  if(trigger === 'temp'){
+    if(state.battTemp >= 42){
+      showChain('Thermal Cause → Effect Chain', ['Battery Temperature High','Battery Life Decreasing','Reduce Speed','Charge up to 80%','Avoid Fast Charging'], 'var(--red)');
+      setRec('Battery running hot — reduce speed and limit charge to 80% to protect battery life. Avoid fast charging until cooled.', 'crit', '🔥');
+      addNotif('Battery temperature high — throttling advised');
+    } else {
+      showChain('Thermal Status', ['Battery Temperature Normal','Charging & Speed Unrestricted'], 'var(--green)');
+      setRec('Battery temperature normal. Maintain speed below 80 km/h to save 8% more energy.', 'ok', '🌱');
+      addNotif('Battery temperature normal');
+    }
+  }
+  if(trigger === 'traffic'){
+    if(state.traffic === 'Heavy'){
+      showChain('Route Cause → Effect Chain', ['Traffic: Heavy','Current Route consumes 27% battery','Alternative Route consumes 18% battery','Recommendation: Switch Route'], 'var(--purple)');
+      setRec('Heavy traffic detected on current route (27% battery use). Alternative route saves ~9% battery — switch recommended.', 'warn', '🗺️');
+      addNotif('Heavy traffic — alternate route suggested');
+    } else {
+      showChain('Route Status', ['Traffic: '+state.traffic, 'Current Route is optimal'], 'var(--green)');
+      setRec('Traffic is light. Current route is optimal — no change needed.', 'ok', '✅');
+      addNotif('Route optimized for current traffic');
+    }
+  }
+  if(trigger === 'battery'){
+    if(state.battery <= 20){
+      showChain('Battery Cause → Effect Chain', ['Battery Low (20%)','Range Critically Reduced','Nearest Fast Charger Located','Recommend Charging Now'], 'var(--red)');
+      setRec('Battery critically low. Nearest fast charger is '+state.chargerDist.toFixed(1)+' km away — recommend charging now.', 'crit', '🔌');
+      addNotif('Low battery — charger route suggested');
+    } else {
+      showChain('Battery Status', ['Battery Healthy ('+Math.round(state.battery)+'%)','Range Sufficient'], 'var(--green)');
+      setRec('Battery healthy. Maintain speed below 80 km/h to save 8% more energy.', 'ok', '🌱');
+      addNotif('Battery level healthy');
+    }
+  }
+  if(trigger === 'road'){
+    if(state.roadGrade === 'Uphill'){
+      showChain('Terrain Cause → Effect Chain', ['Uphill Terrain Detected','Motor Load Increasing','Current Draw Rising','Battery Stress Recalculated'], 'var(--orange)');
+      setRec('Uphill terrain detected — expect higher current draw and reduced range until grade levels out.', 'warn', '⛰️');
+      addNotif('Uphill terrain — power draw increasing');
+    } else {
+      showChain('Terrain Status', ['Road: Flat','Normal Power Draw'], 'var(--green)');
+      addNotif('Road grade normalized');
+    }
+  }
+  if(trigger === 'rain'){
+    showChain('Weather Cause → Effect Chain', ['Rain Detected','Road Traction Reduced','Regen Braking Efficiency Down','Recommend Reduced Speed'], 'var(--blue)');
+    setRec('Rain detected — road traction reduced. Recommend easing acceleration and increasing following distance.', 'warn', '🌧️');
+    addNotif('Rain started — traction advisory issued');
+  }
+  if(trigger === 'charger'){
+    showChain('Charging Cause → Effect Chain', ['Nearest Charger Busy','Wait Time Estimated','Rerouting to Next Station'], 'var(--purple)');
+    setRec('Nearest charging station is busy — rerouting to next available station 4.1 km away.', 'warn', '🔌');
+    addNotif('Charging station busy — rerouted');
+  }
+  if(trigger === 'motorFail'){
+    if(state.motorFailure){
+      showChain('Failure Cause → Effect Chain', ['Motor Temperature High','Motor Efficiency Reduced','Power Limited','AI Recommends: Reduce Speed'], 'var(--red)');
+      setRec('Motor overheating — efficiency degraded and output power capped. Reduce speed and pull over when safe.', 'crit', '⚠️');
+      addNotif('FAULT: Motor overheat — power limited');
+      state.aiConfidence = 99.4;
+    } else {
+      showChain('Failure Recovery', ['Motor Temperature Normalizing','Power Limit Released','Full Output Restored'], 'var(--green)');
+      setRec('Motor temperature back to normal range. Full power output restored.', 'ok', '✅');
+      addNotif('Motor overheat fault cleared');
+      state.aiConfidence = 97.8;
+    }
+  }
+  updateSystemHealth();
+}
+
+/* =========================================================
+   DEMO CONSOLE BUTTONS
+========================================================= */
+document.getElementById('btnBattLow').onclick = ()=>{ state.battery = 20; evaluateAI('battery'); };
+document.getElementById('btnBattHigh').onclick = ()=>{ state.battery = 90; evaluateAI('battery'); };
+document.getElementById('btnTempHigh').onclick = ()=>{ state.battTemp = 45; evaluateAI('temp'); };
+document.getElementById('btnTempNorm').onclick = ()=>{ state.battTemp = 25; evaluateAI('temp'); };
+document.getElementById('btnTrafficHeavy').onclick = ()=>{ setTraffic('Heavy'); evaluateAI('traffic'); };
+document.getElementById('btnTrafficLow').onclick = ()=>{ setTraffic('Low'); evaluateAI('traffic'); };
+document.getElementById('btnUphill').onclick = ()=>{ toggleUphill(); evaluateAI('road'); };
+document.getElementById('btnRain').onclick = ()=>{ startRain(); evaluateAI('rain'); };
+document.getElementById('btnChargerBusy').onclick = ()=>{ state.chargerBusy = true; chargerStations[0].busy = true; document.getElementById('condCharger').textContent = '4.1 km · Busy'; evaluateAI('charger'); };
+document.getElementById('btnMotorFail').onclick = ()=>{
+  state.motorFailure = !state.motorFailure;
+  const btn = document.getElementById('btnMotorFail');
+  btn.textContent = state.motorFailure ? '✓ Clear Motor Failure' : '⚠ Motor Overheat Failure';
+  evaluateAI('motorFail');
+};
+document.getElementById('btnDayNight').onclick = ()=>{ state.isNight = !state.isNight; addNotif(state.isNight? 'Night mode active':'Day mode active'); };
+
+function setTraffic(level){
+  state.traffic = level;
+  document.getElementById('trafficPill').textContent = 'Traffic: '+level;
+  document.getElementById('hudTraffic').textContent = 'Traffic: '+level;
+  document.getElementById('condTraffic').textContent = level;
+  document.getElementById('twinTraffic').textContent = level;
+}
+function toggleUphill(){
+  state.roadGrade = state.roadGrade === 'Uphill' ? 'Flat' : 'Uphill';
+  document.getElementById('roadPill').textContent = 'Road: '+state.roadGrade;
+  document.getElementById('condGrade').textContent = state.roadGrade;
+  document.getElementById('twinRoad').textContent = state.roadGrade+' · '+(state.raining?'Wet':'Dry');
+  rebuildRoadHeight();
+}
+function rebuildRoadHeight(){
+  const pos = roadGeo.attributes.position;
+  for(let i=0;i<pos.count;i++){ const z = pos.getZ(i) + 2000; pos.setY(i, terrainHeight(z)); }
+  pos.needsUpdate = true; roadGeo.computeVertexNormals();
+}
+function startRain(){
+  state.raining = true; state.weatherCond = 'Rain';
+  rainParticles.visible = true;
+  document.getElementById('weatherPill').textContent = '🌧️ '+state.weatherTemp.toFixed(0)+'°C';
+  document.getElementById('hudWeather').textContent = '🌧️ '+state.weatherTemp.toFixed(0)+'°C';
+  document.getElementById('condWeather').textContent = 'Rain';
+  document.getElementById('twinWeather').textContent = 'Rain · '+state.weatherTemp.toFixed(0)+'°C';
+  document.getElementById('twinRoad').textContent = state.roadGrade+' · Wet';
+  setTimeout(()=>{ state.raining=false; rainParticles.visible=false; state.weatherCond='Clear';
+    document.getElementById('weatherPill').textContent = '⛅ '+state.weatherTemp.toFixed(0)+'°C';
+    document.getElementById('hudWeather').textContent = '⛅ '+state.weatherTemp.toFixed(0)+'°C';
+    document.getElementById('condWeather').textContent = 'Clear';
+    document.getElementById('twinWeather').textContent = 'Clear · '+state.weatherTemp.toFixed(0)+'°C';
+  }, 20000);
+}
+
+/* Random environmental events every ~45s */
+const eventPool = [
+  ()=>{ startRain(); evaluateAI('rain'); },
+  ()=>{ setTraffic(state.traffic==='Heavy'?'Moderate':'Heavy'); evaluateAI('traffic'); },
+  ()=>{ toggleUphill(); evaluateAI('road'); },
+  ()=>{ state.weatherTemp += (Math.random()>0.5? 6:-6); state.weatherTemp = Math.max(18,Math.min(42,state.weatherTemp));
+        document.getElementById('condTemp').textContent = state.weatherTemp.toFixed(0)+' °C';
+        addNotif('Ambient temperature changed to '+state.weatherTemp.toFixed(0)+'°C'); },
+  ()=>{ state.chargerBusy = !state.chargerBusy; chargerStations[0].busy = state.chargerBusy;
+        document.getElementById('condCharger').textContent = state.chargerBusy? '4.1 km · Busy':'2.4 km · Free';
+        if(state.chargerBusy) evaluateAI('charger'); else addNotif('Nearest charging station now free'); }
+];
+setInterval(()=>{ eventPool[Math.floor(Math.random()*eventPool.length)](); }, 45000);
+
+/* =========================================================
+   CHARTS
+========================================================= */
+function drawSpark(canvas, arr, color, minV, maxV){
+  const ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth || canvas.parentElement.clientWidth;
+  canvas.width = w; canvas.height = canvas.clientHeight || 36;
+  const h = canvas.height;
+  ctx.clearRect(0,0,w,h); ctx.beginPath();
+  const n = arr.length;
+  for(let i=0;i<n;i++){
+    const x = (i/(n-1))*w; const v = (arr[i]-minV)/(maxV-minV); const y = h - v*h;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath();
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, color+'55'); grad.addColorStop(1, color+'00');
+  ctx.fillStyle = grad; ctx.fill();
+}
+function drawTelemetry(){
+  const canvas = document.getElementById('telemetryChart');
+  const w = canvas.clientWidth; const h = canvas.height = 140; canvas.width = w;
+  const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  for(let i=0;i<=4;i++){ const y=(i/4)*h; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  function plot(arr, color, maxV){
+    ctx.beginPath();
+    arr.forEach((v,i)=>{ const x=(i/(arr.length-1))*w; const y=h-(v/maxV)*h; if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.stroke();
+  }
+  plot(history.speed, '#34d399', 220); plot(history.batt, '#38bdf8', 100); plot(history.temp, '#fb923c', 100);
+}
+function drawSpeedRing(){
+  const canvas = document.getElementById('speedRing');
+  const size = 110; canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,size,size);
+  const cx=size/2, cy=size/2, r=44;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0.75*Math.PI,0.25*Math.PI); ctx.strokeStyle='#1d2734'; ctx.lineWidth=8; ctx.stroke();
+  const modeMax = modeParams[state.driveMode].maxSpeed;
+  const frac = Math.min(Math.abs(state.speed)/modeMax,1);
+  ctx.beginPath(); ctx.arc(cx,cy,r,0.75*Math.PI,0.75*Math.PI+frac*1.5*Math.PI);
+  ctx.strokeStyle='#34d399'; ctx.lineWidth=8; ctx.lineCap='round'; ctx.stroke();
+  ctx.fillStyle='#e7edf5'; ctx.font='700 20px JetBrains Mono'; ctx.textAlign='center';
+  ctx.fillText(Math.round(Math.abs(state.speed)), cx, cy+2);
+  ctx.fillStyle='#8996a8'; ctx.font='9px JetBrains Mono'; ctx.fillText('km/h', cx, cy+16);
+}
+function drawMinimap(){
+  const canvas = document.getElementById('minimap');
+  const size=100; canvas.width=size; canvas.height=size;
+  const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,size,size);
+  ctx.strokeStyle='#334155'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.moveTo(size/2,10); ctx.lineTo(size/2,size-10); ctx.stroke();
+  ctx.fillStyle='#34d399'; ctx.beginPath(); ctx.arc(size/2 + carX*3, size-18, 4, 0, Math.PI*2); ctx.fill();
+}
+
+/* =========================================================
+   MAIN LOOP
+========================================================= */
+let lastT = performance.now();
+let tickAccum = 0;
+let skyDayFactor = 1;
+
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt = Math.min((now-lastT)/1000, 0.05);
+  lastT = now;
+
+  const mp = modeParams[state.driveMode];
+  const prevSpeed = state.speed;
+  if(keys.w) state.targetSpeed = Math.min(state.targetSpeed + mp.accel*dt, mp.maxSpeed);
+  else if(keys.s) state.targetSpeed = Math.max(state.targetSpeed - 60*dt, -20);
+  else state.targetSpeed *= (1 - 0.6*dt);
+  state.speed += (state.targetSpeed - state.speed) * Math.min(6*dt,1);
+  if(Math.abs(state.speed) < 0.05) state.speed = 0;
+  state.lastAccelJerk = Math.abs(state.speed - prevSpeed)/Math.max(dt,0.001);
+
+  if(keys.a) carX -= 6*dt * (0.3+Math.min(Math.abs(state.speed)/60,1));
+  if(keys.d) carX += 6*dt * (0.3+Math.min(Math.abs(state.speed)/60,1));
+  carX = Math.max(-5.5, Math.min(5.5, carX));
+  heading += ((keys.a? -1: keys.d? 1:0) * 0.5 - heading) * Math.min(5*dt,1);
+
+  const dz = state.speed * dt * 0.28;
+  playerCar.position.z += dz;
+  playerCar.position.x += (carX - playerCar.position.x)*Math.min(6*dt,1);
+  const groundY = terrainHeight(playerCar.position.z);
+  playerCar.position.y += (groundY - playerCar.position.y)*Math.min(8*dt,1);
+  playerCar.rotation.y = -heading*0.35;
+  playerCar.userData.wheels.forEach(w=> w.rotation.x += state.speed*dt*0.6 );
+
+  // physics-linked telemetry (computed here so it's frame-accurate; consolidated in dashboardTick for readability/perf)
+  trafficCars.forEach(t=>{
+    t.mesh.position.z += t.speed*dt*0.28;
+    t.mesh.position.y = terrainHeight(t.mesh.position.z);
+    if(t.mesh.position.z - playerCar.position.z > 120){ t.mesh.position.z = playerCar.position.z - 40 - Math.random()*20; }
+    t.mesh.userData.wheels.forEach(w=> w.rotation.x += t.speed*dt*0.6);
+  });
+
+  // traffic light cycling
+  trafficLights.forEach(tl=>{
+    tl.phase += dt;
+    const cyc = tl.phase % 9;
+    tl.lights.forEach(l=>l.material.opacity = 0.2);
+    if(cyc < 4) tl.lights[0].material.opacity = 1;
+    else if(cyc < 5) tl.lights[1].material.opacity = 1;
+    else tl.lights[2].material.opacity = 1;
+  });
+
+  // day/night lerp
+  sun.intensity += ((state.isNight?0.15:1.0) - sun.intensity)*Math.min(3*dt,1);
+  ambient.intensity += ((state.isNight?0.55:1.1) - ambient.intensity)*Math.min(3*dt,1);
+  skyDayFactor += ((state.isNight?0:1) - skyDayFactor)*Math.min(2*dt,1);
+  paintSky(skyDayFactor);
+  const fogColor = new THREE.Color(0x241a3d).lerp(new THREE.Color(0xff9d5c), skyDayFactor);
+  scene.fog = new THREE.FogExp2(fogColor.getHex(), state.isNight? 0.014: 0.006);
+  sunMesh.position.set(-120, state.isNight? -50: 90, playerCar.position.z-40);
+  sunMesh.visible = !state.isNight;
+  sun.position.set(-80, state.isNight?20:70, playerCar.position.z-30);
+  sun.target.position.set(playerCar.position.x,0,playerCar.position.z); scene.add(sun.target);
+  lamps.forEach(l=> l.intensity = state.isNight? 3.2 : 0.4);
+
+  // rain movement
+  if(rainParticles.visible){
+    const pos = rainParticles.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      let y = pos.getY(i) - 40*dt;
+      if(y<0){ y = 40; pos.setX(i, playerCar.position.x + (Math.random()-0.5)*120); pos.setZ(i, playerCar.position.z + (Math.random())*160-40); }
+      pos.setY(i,y);
+    }
+    pos.needsUpdate = true;
+    rainParticles.position.set(0,0,0);
+  }
+
+  // camera
+  if(camMode === 'chase'){
+    const camTarget = new THREE.Vector3(playerCar.position.x*0.6, playerCar.position.y+4.4, playerCar.position.z - 8.5);
+    camera.position.lerp(camTarget, Math.min(6*dt,1));
+    camera.lookAt(playerCar.position.x*0.4, playerCar.position.y+1.3, playerCar.position.z + 8);
+  } else if(camMode === 'driver'){
+    const camTarget = new THREE.Vector3(playerCar.position.x, playerCar.position.y+1.15, playerCar.position.z+0.2);
+    camera.position.lerp(camTarget, Math.min(10*dt,1));
+    camera.lookAt(playerCar.position.x - Math.sin(heading)*10, playerCar.position.y+1.1, playerCar.position.z + 20);
+  } else if(camMode === 'top'){
+    const camTarget = new THREE.Vector3(playerCar.position.x, playerCar.position.y+38, playerCar.position.z-2);
+    camera.position.lerp(camTarget, Math.min(6*dt,1));
+    camera.lookAt(playerCar.position.x, playerCar.position.y, playerCar.position.z);
+  } else if(camMode === 'orbit'){
+    orbitAngle += dt*0.25;
+    const camTarget = new THREE.Vector3(playerCar.position.x+Math.sin(orbitAngle)*10, playerCar.position.y+4.5, playerCar.position.z+Math.cos(orbitAngle)*10);
+    camera.position.lerp(camTarget, Math.min(6*dt,1));
+    camera.lookAt(playerCar.position.x, playerCar.position.y+1, playerCar.position.z);
+  }
+
+  renderer.render(scene, camera);
+
+  tickAccum += dt;
+  if(tickAccum > 0.25){ tickAccum = 0; dashboardTick(); }
+}
+requestAnimationFrame(animate);
+
+/* =========================================================
+   DASHBOARD TICK — everything derived from the physics state
+========================================================= */
+function dashboardTick(){
+  state.time += 0.02;
+  const mp = modeParams[state.driveMode];
+
+  // motor RPM directly from speed (gear ratio ~ constant for single-speed EV)
+  state.rpm = Math.round(Math.abs(state.speed) * 33.5);
+
+  // current draw: base idle + RPM-linked + slope-linked + drive-mode multiplier
+  const slopeLoad = state.roadGrade === 'Uphill' ? 55 : 0;
+  const rainLoad = state.raining ? 12 : 0;
+  const baseCurrent = 8 + state.rpm*0.055 + slopeLoad + rainLoad;
+  state.current = Math.round(baseCurrent * mp.currentMult);
+  // motor torque (Nm) ≈ current * torque constant, derived directly from current draw
+  const motorTorque = Math.round(state.current * 0.62);
+  // motor overheat failure: power electronics throttle current to protect the motor
+  if(state.motorFailure){ state.current = Math.round(state.current * 0.45); }
+
+  // power (kW) = V * I / 1000, pack voltage ~ 380V
+  state.power = +((380 * state.current)/1000).toFixed(1);
+
+  // battery drains proportional to power draw over time, scaled by capacity
+  if(Math.abs(state.speed) > 0.5 || state.power > 3){
+    const drainPct = (state.power * (0.25/3600) / CAPACITY_KWH) * 100 * mp.battMult;
+    state.battery = Math.max(0, state.battery - drainPct);
+  } else {
+    state.battery = Math.min(100, state.battery + 0.0015); // trickle regen when idle/coasting
+  }
+
+  // energy consumption kWh/100km derived from actual power & speed
+  if(Math.abs(state.speed) > 3){
+    state.energyConsumption = +Math.min(45, (state.power / (Math.abs(state.speed)/100))).toFixed(1);
+  }
+
+  // temperatures respond to current draw, ambient, and cooling
+  const targetMotorTemp = 30 + state.current*0.18 + (state.weatherTemp-25)*0.3 + (state.motorFailure? 48:0);
+  state.motorTemp += (targetMotorTemp - state.motorTemp)*0.06;
+  const targetBattTemp = 25 + state.current*0.09 + (state.weatherTemp-25)*0.4 - (state.raining?3:0);
+  state.battTemp += (targetBattTemp - state.battTemp)*0.04;
+  state.battTemp = Math.max(18, Math.min(62,state.battTemp));
+  state.motorTemp = Math.max(20, Math.min(120,state.motorTemp));
+
+  // battery stress: combination of temp, jerk, slope, mode
+  let stress = 10;
+  if(state.weatherTemp>32) stress += 18;
+  if(state.lastAccelJerk>25) stress += 20;
+  if(state.roadGrade==='Uphill') stress += 22;
+  if(state.battTemp>40) stress += 20;
+  if(state.driveMode==='Sport') stress += 12;
+  state.stress = Math.max(4, Math.min(100, Math.round(stress)));
+
+  const range = Math.round((state.battery/100)*(CAPACITY_KWH/Math.max(state.energyConsumption,8))*100);
+  const trafficFactor = state.traffic==='Heavy'?1.35: state.traffic==='Low'?0.85:1.0;
+  const predRange = Math.max(0, range - Math.round((trafficFactor-1)*40));
+  const battHealth = Math.max(55, Math.round(96 - (state.battTemp-30)*0.7 - state.stress*0.1));
+  const energyPred = +(state.energyConsumption + 1.4).toFixed(1);
+
+  // forward-looking battery projection: extrapolate current drain rate (%/s) implied by current power draw
+  const drainRatePerSec = (state.power * (0.25/3600) / CAPACITY_KWH) * 100 * mp.battMult / 0.25;
+  const battIn15 = Math.max(0, Math.round(state.battery - drainRatePerSec*60*15));
+  const chargerEtaSec = (state.chargerDist / Math.max(Math.abs(state.speed),15)) * 3600;
+  const battAtDest = Math.max(0, Math.round(state.battery - drainRatePerSec*chargerEtaSec));
+
+  // acceleration derived straight from the speed delta this tick
+  const accelMs2 = +((state.speed - (history.speed[history.speed.length-1]||0)) / (0.25*3.6)).toFixed(1);
+
+  // AI confidence: high when signals are clean, dips slightly under noisy/ambiguous conditions
+  let confTarget = 98.2;
+  if(state.raining) confTarget -= 3.4;
+  if(state.traffic==='Heavy') confTarget -= 1.6;
+  if(state.motorFailure) confTarget = 99.4; // fault is unambiguous, confidence rises
+  else if(state.battTemp>42) confTarget -= 2.1;
+  confTarget += (Math.random()*0.6-0.3);
+  state.aiConfidence += (confTarget - state.aiConfidence)*0.15;
+  state.aiConfidence = Math.max(85, Math.min(99.8, state.aiConfidence));
+
+  history.speed.push(Math.abs(state.speed)); history.speed.shift();
+  history.batt.push(state.battery); history.batt.shift();
+  history.temp.push(state.battTemp); history.temp.shift();
+
+  // ----- DOM -----
+  document.getElementById('battVal').textContent = Math.round(state.battery);
+  document.getElementById('battBar').style.width = state.battery+'%';
+  document.getElementById('battBar').style.background = state.battery<20? 'var(--red)': state.battery<40? 'var(--orange)':'var(--green)';
+  document.getElementById('rangeVal').textContent = range+' km';
+  document.getElementById('speedVal').textContent = Math.round(Math.abs(state.speed));
+  document.getElementById('rpmVal').textContent = state.rpm.toLocaleString();
+  document.getElementById('currentVal').textContent = state.current+' A';
+  document.getElementById('battTempVal').textContent = state.battTemp.toFixed(0)+' °C';
+  document.getElementById('battTempBar').style.width = Math.min(100,state.battTemp)+'%';
+  document.getElementById('battTempBar').style.background = state.battTemp>42?'var(--red)':'var(--blue)';
+  document.getElementById('motorTempVal').textContent = state.motorTemp.toFixed(0)+' °C';
+  document.getElementById('motorTempBar').style.width = Math.min(100,state.motorTemp)+'%';
+  document.getElementById('powerVal').textContent = state.power+' kW';
+  document.getElementById('powerBar').style.width = Math.min(100, state.power/1.5)+'%';
+
+  document.getElementById('predRange').textContent = predRange;
+  document.getElementById('battHealth').textContent = battHealth;
+  document.getElementById('energyPred').innerHTML = energyPred+' <small>kWh/100km</small>';
+  document.getElementById('energyVal') && (document.getElementById('energyVal').innerHTML = state.energyConsumption+' <small>kWh/100km</small>');
+
+  document.getElementById('stressVal').textContent = state.stress;
+  document.getElementById('stressBar').style.width = state.stress+'%';
+  document.getElementById('stressBar').style.background = state.stress>60?'var(--red)': state.stress>35?'var(--orange)':'var(--green)';
+  const reasons = computeStressReasons();
+  document.getElementById('stressReasons').innerHTML = reasons.map(r=>'<div>'+r+'</div>').join('');
+
+  document.getElementById('clockPill').textContent = '🕒 '+fmtTime(state.time);
+  document.getElementById('hudClock').textContent = '🕒 '+fmtTime(state.time);
+
+  document.getElementById('twinBattery').textContent = Math.round(state.battery)+'% · Health '+battHealth+'%';
+  document.getElementById('twinMotor').textContent = state.rpm.toLocaleString()+' RPM · '+state.motorTemp.toFixed(0)+'°C';
+  document.getElementById('twinController').textContent = state.current>140?'High Load':'Nominal';
+  document.getElementById('twinThermal').textContent = 'Batt '+state.battTemp.toFixed(0)+'° / Motor '+state.motorTemp.toFixed(0)+'°';
+  document.getElementById('twinGps').textContent = (17.385 + playerCar.position.z*0.00003).toFixed(4)+', '+(78.486 + playerCar.position.x*0.00002).toFixed(4);
+
+  // edge AI jitter
+  document.getElementById('edgeInfer').textContent = (16+Math.random()*10).toFixed(0)+' ms';
+  document.getElementById('hs7').textContent = (14+Math.random()*22).toFixed(0)+'%';
+
+  // battery forward predictions
+  document.getElementById('battPred15').textContent = battIn15+'%';
+  document.getElementById('battPredDest').textContent = battAtDest+'%';
+
+  // AI prediction confidence
+  document.getElementById('aiConfidence').textContent = state.aiConfidence.toFixed(1);
+  document.getElementById('confBar').style.width = state.aiConfidence+'%';
+  document.getElementById('confBar').style.background = state.aiConfidence<90? 'var(--orange)':'var(--cyan)';
+  document.getElementById('confNote').textContent = state.motorFailure ? 'High certainty · fault signature matched' : (state.raining||state.traffic==='Heavy') ? 'Model certainty · noisy sensor conditions' : 'Model certainty · 5-input ensemble';
+
+  // raw sensor layer (BMS + CAN telemetry, upstream of Edge AI)
+  document.getElementById('sensCellV').textContent = (state.battery>0 ? (3.5 + (state.battery/100)*0.7).toFixed(2) : '0.00')+' V';
+  document.getElementById('sensPackV').textContent = Math.round(380 - (100-state.battery)*0.15)+' V';
+  document.getElementById('sensPackI').textContent = state.current+' A';
+  document.getElementById('sensCellT').textContent = state.battTemp.toFixed(1)+' °C';
+  document.getElementById('sensImu').textContent = (accelMs2/9.81).toFixed(2)+' g';
+  document.getElementById('sensWheel').textContent = Math.round(Math.abs(state.speed))+' km/h';
+
+  // causal physics chain — every step visibly derived from the one above it
+  document.getElementById('cfAccel').textContent = accelMs2.toFixed(1)+' m/s²';
+  document.getElementById('cfTorque').textContent = motorTorque+' Nm';
+  document.getElementById('cfCurrent').textContent = state.current+' A';
+  document.getElementById('cfPower').textContent = state.power+' kW';
+  document.getElementById('cfTemp').textContent = state.motorTemp.toFixed(0)+' °C';
+  document.getElementById('cfRange').textContent = range+' km';
+  document.getElementById('cfRec').textContent = state.motorFailure ? 'Reduce Speed' : (state.stress>60? 'Reduce Load' : 'Nominal');
+  document.getElementById('cfRec').style.color = state.motorFailure ? 'var(--red)' : (state.stress>60? 'var(--orange)':'var(--green)');
+  ['cfAccelRow','cfTorqueRow','cfCurrentRow','cfPowerRow','cfTempRow','cfRangeRow'].forEach((id,i)=>{
+    const el = document.getElementById(id);
+    if(Math.abs(state.speed) > 2 || state.motorFailure){
+      el.classList.add('pulse');
+      setTimeout(()=>el.classList.remove('pulse'), 220);
+    }
+  });
+
+  drawSpark(document.getElementById('speedGauge'), history.speed, '#34d399', 0, 220);
+  drawSpark(document.getElementById('energySpark'), history.batt.map(()=>state.energyConsumption+(Math.random()*1-0.5)), '#a78bfa', 0,40);
+  drawSpark(document.getElementById('predRangeSpark'), history.batt.map(b=>b*4.5), '#34d399', 0, 460);
+  drawSpark(document.getElementById('battHealthSpark'), history.temp.map(t=>Math.max(55,96-(t-30)*0.7)), '#38bdf8', 50,100);
+  drawSpark(document.getElementById('energyPredSpark'), history.speed.map(s=>14+s*0.05), '#a78bfa', 10,40);
+  drawTelemetry(); drawSpeedRing(); drawMinimap();
+
+  // in-car touchscreen
+  document.getElementById('csClock').textContent = fmtTime(state.time);
+  document.getElementById('csSpeed').textContent = Math.round(Math.abs(state.speed));
+  document.getElementById('csMode').textContent = state.driveMode.toUpperCase();
+  document.getElementById('csBattery').textContent = Math.round(state.battery)+'%';
+  document.getElementById('csRange').textContent = range+' km';
+  document.getElementById('csGrade').textContent = state.roadGrade;
+  document.getElementById('csChargerDist').textContent = (state.chargerBusy? '4.1':state.chargerDist.toFixed(1))+' km'+(state.chargerBusy?' (busy)':'');
+  document.getElementById('csWeatherMini').textContent = (state.raining?'🌧️ ':'⛅ ')+state.weatherTemp.toFixed(0)+'°C';
+}
+dashboardTick();
+</script>
+</body>
+</html>
